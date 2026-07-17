@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package biblioteca;
+
+// Esse serviço é responsável pelo gerenciamento do acervo da biblioteca.
+
+service BibliotecaService {
+    // Cadastra um novo livro.
+  rpc CadastrarLivro (Livro) returns (Resposta);
+
+    // Busca um livro pelo id.
+  rpc BuscarLivro (LivroId) returns (Livro);
+
+    // Lista todos os livros no acervo.
+  rpc ListarLivros (Empty) returns (ListaLivros);
+
+}
+
+message Empty {}
+
+message Livro {
+  int32 id = 1;
+  string titulo = 2;
+  string autor = 3;
+  int32 ano = 4;
+
+}
+
+message LivroId {
+  int32 id = 1;
+
+}
+
+message ListaLivros {
+  repeated Livro livros = 1;
+
+}
+
+message Resposta {
+  string mensagem = 1;
+
+}

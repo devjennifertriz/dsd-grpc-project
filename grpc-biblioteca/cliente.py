@@ -1,50 +1,76 @@
+import argparse
 import grpc
 import generated.biblioteca_pb2 as biblioteca_pb2
 import generated.biblioteca_pb2_grpc as biblioteca_pb2_grpc
 
+
+def biblioteca_mode(stub):
+    print(" === Bem-vindo à Biblioteca gRPC! ===")
+    try:
+        while True:
+            print("\nEscolha uma opção:")
+            print(" 1) Cadastrar livro")
+            print(" 2) Listar livros")
+            print(" 3) Buscar livro por ID")
+            print(" 4) Sair")
+            escolha = input("> ").strip()
+
+            if escolha == "1":
+                try:
+                    titulo = input("Título: ").strip()
+                    autor = input("Autor: ").strip()
+                    ano = int(input("Ano: ").strip())
+                except ValueError:
+                    print("Entrada inválida. Tente novamente.")
+                    continue
+                livro = biblioteca_pb2.Livro(titulo=titulo, autor=autor, ano=ano)
+                resp = stub.CadastrarLivro(livro)
+                print(resp.mensagem)
+
+            elif escolha == "2":
+                lista = stub.ListarLivros(biblioteca_pb2.Empty())
+                if not lista.livros:
+                    print("Nenhum livro cadastrado.")
+                for livro in lista.livros:
+                    print(f"ID: {livro.id}, Título: {livro.titulo}, Autor: {livro.autor}, Ano: {livro.ano}")
+
+            elif escolha == "3":
+                try:
+                    id_ = int(input("ID do livro: ").strip())
+                except ValueError:
+                    print("ID inválido.")
+                    continue
+                try:
+                    livro = stub.BuscarLivro(biblioteca_pb2.LivroId(id=id_))
+                    if livro.id:
+                        print(f"ID: {livro.id}, Título: {livro.titulo}, Autor: {livro.autor}, Ano: {livro.ano}")
+                    else:
+                        print("Livro não foi encontrado.")
+                except grpc.RpcError as e:
+                    print(f"Erro do servidor: {e.code()} - {e.details()}")
+
+            elif escolha == "4":
+                print("Obrigada por visitar a nossa biblioteca! Volte logo. ")
+                break
+            else:
+                print("Opção inválida.")
+    except (KeyboardInterrupt, EOFError):
+        print("\nEncerrando cliente.")
+
+
 def main():
-    channel = grpc.insecure_channel('localhost:50051')
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default="localhost:50051", help="Endereço do servidor gRPC")
+    args = parser.parse_args()
+
+    channel = grpc.insecure_channel(args.host)
     stub = biblioteca_pb2_grpc.BibliotecaServiceStub(channel)
 
-    print("Bem-vindo à Biblioteca gRPC!")
-    lista_livros = stub.ListarLivros(biblioteca_pb2.Empty())
-
-    
-    print("\n === 1. Cadastrando novos livros... ===")
-    livros_para_cadastrar = [
-        biblioteca_pb2.Livro(id=1, titulo="Rádio Silêncio", autor="Alice Oseman", ano=2023),
-        biblioteca_pb2.Livro(id=2, titulo="Meu Pé de Laranja Lima", autor="José Mauro Vasconcelos", ano=1968),
-        biblioteca_pb2.Livro(id=3, titulo="O amor não é óbvio", autor="Elayne Baeta", ano=2019),
-    ]
-
-    for livro in livros_para_cadastrar:
-        resposta = stub.CadastrarLivro(livro)
-        print(f"{livro.id}: {livro.titulo} - {resposta.mensagem}")
-
-    # Exemplo de busca de livro
-    livro_id = biblioteca_pb2.LivroId(id=1)
-    livro_encontrado = stub.BuscarLivro(livro_id)
-    if livro_encontrado.id:
-        print(f"Livro encontrado: {livro_encontrado.titulo} por {livro_encontrado.autor}")
+    if args.host == "localhost:50051":
+        biblioteca_mode(stub)
     else:
-        print("Livro não encontrado.")
+        biblioteca_mode(stub)
 
-    # Exemplo de listagem de livros
-    lista_livros = stub.ListarLivros(biblioteca_pb2.Empty())
-    for livro in lista_livros.livros:
-        print(f"ID: {livro.id}, Título: {livro.titulo}, Autor: {livro.autor}")
-
-    # Tentar buscar livro que não existe
-    print("\n=== 5. Tentar buscar livro inexistente (tratamento de erro) ===")
-    try:
-        stub.BuscarLivro(biblioteca_pb2.LivroId(id=999))
-    except grpc.RpcError as erro:
-        print(f"  Erro esperado recebido do servidor: {erro.code()} - {erro.details()}")
-
-    print("\n=== 6. Listar acervo final ===")
-    resposta = stub.ListarLivros(biblioteca_pb2.Empty())
-    for livro in resposta.livros:
-        print(f"ID: {livro.id}, Título: {livro.titulo}, Autor: {livro.autor}")
 
 if __name__ == "__main__":
     main()
